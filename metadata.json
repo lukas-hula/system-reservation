@@ -1,0 +1,5 @@
+{
+  "name": "Divadelní Rezervační Systém",
+  "description": "Elegantní a moderní aplikace pro rezervaci míst v divadle s omezením na 2 lístky na uživatele a přehlednou mapou sedadel.",
+  "requestFramePermissions": []
+}
