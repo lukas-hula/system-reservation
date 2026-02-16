@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { Ticket, Theater, Settings, Loader2 } from 'lucide-react';
+import { Ticket, Theater, Settings, Loader2, Info, User, Mail, Calendar } from 'lucide-react';
 import { THEATER_CONFIG, MAX_TICKETS } from './constants';
 import { SeatInfo, SeatStatus, ReservationData } from './types';
 import Seat from './components/Seat';
@@ -25,10 +25,12 @@ const App: React.FC = () => {
     token: null
   });
 
+  const [occupiedInfo, setOccupiedInfo] = useState<{ row: number; seat: number; name: string; email: string; date: number } | null>(null);
+
   const [showSuccess, setShowSuccess] = useState(false);
   const [lastEmail, setLastEmail] = useState('');
 
-  // NAČÍTÁNÍ DAT Z CLOUDU (Real-time sync)
+  // NAČÍTÁNÍ DAT Z CLOUDU
   useEffect(() => {
     try {
       const q = query(collection(db, "reservations"), orderBy("timestamp", "desc"));
@@ -65,13 +67,30 @@ const App: React.FC = () => {
 
   const handleSeatClick = useCallback((row: number, seat: number) => {
     const seatId = `${row}-${seat}`;
+    
+    // 1. KONTROLA: Je sedadlo obsazené? (Info modal)
+    if (occupiedSeats.has(seatId)) {
+      const reservation = reservations.find(res => res.seats.some(s => s.id === seatId));
+      if (reservation) {
+        setOccupiedInfo({
+          row,
+          seat,
+          name: reservation.name,
+          email: reservation.email,
+          date: reservation.timestamp
+        });
+      }
+      return;
+    }
+
+    // 2. KONTROLA: Výběr sedadla
     setSelectedSeats(prev => {
       const isSelected = prev.some(s => s.id === seatId);
       if (isSelected) return prev.filter(s => s.id !== seatId);
       if (prev.length < MAX_TICKETS) return [...prev, { row, seat, id: seatId }];
       return prev;
     });
-  }, []);
+  }, [occupiedSeats, reservations]);
 
   const handleConfirmReservation = async (name: string, email: string) => {
     try {
@@ -82,7 +101,6 @@ const App: React.FC = () => {
         timestamp: Date.now()
       };
       
-      // ZÁPIS DO CLOUDU
       await addDoc(collection(db, "reservations"), newRes);
       
       setLastEmail(email);
@@ -97,24 +115,20 @@ const App: React.FC = () => {
   const deleteReservation = async (id: string) => {
     if (!adminSession.token) return;
     try {
-      // SMAZÁNÍ Z CLOUDU
       await deleteDoc(doc(db, "reservations", id));
     } catch (err) {
       console.error("Delete error:", err);
     }
   };
 
-  // --- NOVÁ FUNKCE: Ověření hesla proti Firebase ---
   const handleAdminLoginAttempt = async (passwordFromUser: string) => {
     try {
-      // 1. Získáme dokument s nastavením
       const adminRef = doc(db, "admin_config", "settings");
       const adminSnap = await getDoc(adminRef);
 
       if (adminSnap.exists()) {
         const correctPassword = adminSnap.data().password;
-        
-        const decodedInput = atob(passwordFromUser); // Převedeme zpět na text
+        const decodedInput = atob(passwordFromUser);
         
         if (decodedInput === correctPassword) {
             setIsAdminLoginOpen(false);
@@ -127,7 +141,6 @@ const App: React.FC = () => {
       }
     } catch (err) {
       console.error("Auth error:", err);
-      // Fallback pro případ chyby (např. offline)
       alert("Nepodařilo se ověřit heslo online.");
     }
   };
@@ -140,6 +153,9 @@ const App: React.FC = () => {
       </div>
     );
   }
+
+  // Pomocná proměnná pro zjištění, zda máme plno
+  const isLimitReached = selectedSeats.length >= MAX_TICKETS;
 
   return (
     <div className="min-h-screen pb-40">
@@ -155,7 +171,7 @@ const App: React.FC = () => {
               </h1>
               <div className="flex items-center gap-2 mt-1">
                 <p className={`text-[10px] font-black uppercase tracking-[0.4em] ${isOnline ? 'text-amber-400/60' : 'text-rose-500'}`}>
-                  blbec k večeři | 30.03.2026 19:00 | Divadlo Rokoko | Pípa Platí (<a href="https://pipaplati.cz">www.pipaplati.cz</a>) 
+                  blbec k večeři | Pípa Platí | 30.03.2026 19:00 | Divadlo Rokoko
                 </p>
               </div>
             </div>
@@ -179,16 +195,10 @@ const App: React.FC = () => {
           <div className="mt-6 text-xs font-serif italic text-white/50 tracking-widest uppercase">HLAVNÍ SCÉNA</div>
         </div>
 
-        {/* --- HLEDIŠTĚ: Vycentrované, scroll na mobilu, mezera před 9. řadou --- */}
         <div className="relative">
           <div className="bg-slate-900/80 border border-white/5 rounded-[2.5rem] p-4 md:p-16 shadow-xl overflow-x-auto custom-scrollbar">
-            
-            {/* min-w-max: Zajistí, že se hlediště na mobilu nesmrskne */}
             <div className="flex justify-center w-full min-w-max">
-              
-              {/* items-center: Klasické centrování řad (stromeček) */}
               <div className="inline-flex flex-col gap-3 items-center">
-                
                 {THEATER_CONFIG.map((row) => (
                   <div 
                     key={row.row} 
@@ -197,35 +207,39 @@ const App: React.FC = () => {
                       ${row.row === 9 ? 'mt-12 relative' : ''} 
                     `}
                   >
-                    {/* Pokud je to řada 9 (ulička), přidáme malý nápis "ULIČKA" pro efekt */}
                     {row.row === 9 && (
                       <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[9px] text-white/20 uppercase tracking-[0.5em] font-black pointer-events-none">
-                        
+                        Ulička
                       </div>
                     )}
 
-                    {/* Číslo řady vlevo */}
                     <div className="w-6 md:w-8 text-right font-serif text-amber-400/20 text-xs md:text-sm font-bold shrink-0">{row.row}</div>
                     
-                    {/* Sedadla */}
                     <div className="flex items-center gap-1 md:gap-2">
                       {Array.from({ length: row.count }, (_, i) => i + 1).map((seatNum) => {
                         const id = `${row.row}-${seatNum}`;
                         const isSelected = selectedSeats.some(s => s.id === id);
                         const isOccupied = occupiedSeats.has(id);
+                        
+                        // Zde je klíčová logika pro zamykání (dimming)
+                        // Zamkneme jen pokud:
+                        // 1. Je hotovo (showSuccess)
+                        // 2. NEBO (Je limit && Není to moje vybrané && Není to obsazené cizí)
+                        //    - Obsazené cizí nezamykáme, aby na ně šlo kliknout pro Info.
+                        const shouldDisable = showSuccess || (isLimitReached && !isSelected && !isOccupied);
+
                         return (
                           <Seat
                             key={id}
                             status={isSelected ? SeatStatus.SELECTED : (isOccupied ? SeatStatus.OCCUPIED : SeatStatus.AVAILABLE)}
                             seatNumber={seatNum}
                             onClick={() => handleSeatClick(row.row, seatNum)}
-                            disabled={showSuccess || (selectedSeats.length >= MAX_TICKETS && !isSelected)}
+                            disabled={shouldDisable}
                           />
                         );
                       })}
                     </div>
                     
-                    {/* Číslo řady vpravo */}
                     <div className="w-6 md:w-8 text-left font-serif text-amber-400/20 text-xs md:text-sm font-bold shrink-0">{row.row}</div>
                   </div>
                 ))}
@@ -233,7 +247,6 @@ const App: React.FC = () => {
             </div>
           </div>
         </div>
-        {/* --- KONEC HLEDIŠTĚ --- */}
       </main>
 
       {!showSuccess && selectedSeats.length > 0 && (
@@ -255,9 +268,58 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {occupiedInfo && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setOccupiedInfo(null)}>
+          <div className="bg-[#1e293b] border border-white/10 rounded-3xl p-6 w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200 relative" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-white/5">
+              <div className="w-10 h-10 bg-slate-800 rounded-full flex items-center justify-center text-white/50 border border-white/5">
+                <Info size={20} />
+              </div>
+              <div>
+                <h3 className="text-white font-bold text-sm">Obsazené místo</h3>
+                <p className="text-white/40 text-[10px] uppercase tracking-widest font-bold">Řada {occupiedInfo.row} • Sedadlo {occupiedInfo.seat}</p>
+              </div>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 bg-slate-900/50 p-3 rounded-xl border border-white/5">
+                <User size={16} className="text-amber-400" />
+                <div>
+                  <p className="text-[9px] text-white/30 uppercase font-black">Rezervoval</p>
+                  <p className="text-white font-medium text-sm">{occupiedInfo.name}</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-3 bg-slate-900/50 p-3 rounded-xl border border-white/5">
+                <Mail size={16} className="text-amber-400" />
+                <div>
+                  <p className="text-[9px] text-white/30 uppercase font-black">E-mail</p>
+                  <p className="text-white/80 font-medium text-xs truncate max-w-[200px]">{occupiedInfo.email}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 bg-slate-900/50 p-3 rounded-xl border border-white/5">
+                <Calendar size={16} className="text-amber-400" />
+                <div>
+                  <p className="text-[9px] text-white/30 uppercase font-black">Datum rezervace</p>
+                  <p className="text-white/80 font-medium text-xs">
+                    {new Date(occupiedInfo.date).toLocaleDateString('cs-CZ')} {new Date(occupiedInfo.date).toLocaleTimeString('cs-CZ', {hour: '2-digit', minute:'2-digit'})}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => setOccupiedInfo(null)}
+              className="w-full mt-6 py-3 bg-white text-slate-900 font-bold rounded-xl text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors"
+            >
+              Zavřít
+            </button>
+          </div>
+        </div>
+      )}
+
       <ReservationModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedSeats={selectedSeats} onConfirm={handleConfirmReservation} />
-      
-      {/* Zde voláme naši novou funkci pro ověření hesla */}
       <AdminLoginModal isOpen={isAdminLoginOpen} onClose={() => setIsAdminLoginOpen(false)} onSuccess={handleAdminLoginAttempt} />
 
       {adminSession.isOpen && (
