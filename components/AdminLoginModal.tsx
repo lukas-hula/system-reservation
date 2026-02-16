@@ -1,6 +1,5 @@
-
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, AlertCircle, Loader2 } from 'lucide-react';
+import { Lock, AlertCircle, Loader2 } from 'lucide-react';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
@@ -13,12 +12,6 @@ const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClose, onSu
   const [error, setError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
 
-  /**
-   * Pro heslo: divadlo123
-   * Base64 verze pro bezpečné porovnání
-   */
-  const EXPECTED_TOKEN = "ZGl2YWRsbzEyMw=="; 
-
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -26,23 +19,23 @@ const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClose, onSu
     setIsVerifying(true);
     setError(false);
 
-    // Krátká vizuální prodleva
-    await new Promise(resolve => setTimeout(resolve, 300));
+    // Krátká prodleva pro efekt
+    await new Promise(resolve => setTimeout(resolve, 500));
 
     try {
-      // Převedeme vstup na Base64 (trimování odstraní nechtěné mezery)
-      const inputToken = btoa(password.trim());
-
-      if (inputToken === EXPECTED_TOKEN) {
-        onSuccess(inputToken);
-        setPassword('');
-      } else {
-        setError(true);
-      }
+      // Převedeme heslo na Base64
+      const token = btoa(password.trim());
+      
+      // ZMĚNA: Žádná kontrola "if (token === ...)"
+      // Rovnou to pošleme dál ("onSuccess"), ať si to ověří App.tsx proti databázi
+      onSuccess(token);
+      
+      // Vyčistíme pole
+      setPassword('');
+      setIsVerifying(false);
+      
     } catch (err) {
-      // V případě chyby kódování (např. speciální znaky)
       setError(true);
-    } finally {
       setIsVerifying(false);
     }
   };
@@ -73,12 +66,6 @@ const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClose, onSu
             disabled={isVerifying}
           />
 
-          {error && (
-            <div className="flex items-center justify-center gap-2 text-rose-400 text-[10px] font-black uppercase tracking-widest animate-in shake">
-              <AlertCircle size={14} /> Neplatné heslo
-            </div>
-          )}
-
           <div className="flex gap-3 pt-4">
             <button 
               type="button" 
@@ -92,7 +79,7 @@ const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClose, onSu
               disabled={isVerifying || !password} 
               className="flex-[1.5] py-4 bg-amber-400 text-slate-950 font-black rounded-xl text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg shadow-amber-400/20"
             >
-              {isVerifying ? <Loader2 size={16} className="animate-spin" /> : "Vstoupit"}
+              {isVerifying ? <Loader2 size={16} className="animate-spin" /> : "Ověřit"}
             </button>
           </div>
         </form>

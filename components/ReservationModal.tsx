@@ -1,7 +1,7 @@
-
 import React, { useState } from 'react';
 import { X, Send, User, Mail, Landmark, Loader2, AlertCircle } from 'lucide-react';
 import { SeatInfo } from '../types';
+import emailjs from '@emailjs/browser';
 
 interface ReservationModalProps {
   isOpen: boolean;
@@ -32,47 +32,62 @@ const ReservationModal: React.FC<ReservationModalProps> = ({ isOpen, onClose, se
     setIsSubmitting(true);
     setError('');
 
-    // Příprava dat pro e-mailovou šablonu
-    const seatsInfo = selectedSeats.map(s => `Řada ${s.row}, Sedadlo ${s.seat}`).join('; ');
+    // --- NOVÉ: Generování HTML bloku pro vstupenky ---
+    // Pro každé vybrané sedadlo vytvoříme jeden řádek tabulky (<tr>)
+    const ticketsHTML = selectedSeats.map((s, index) => {
+      return `
+        <tr>
+          <td style="padding: 15px; border-bottom: 1px solid #f4f4f4;">
+              <table style="width: 100%; border-spacing: 0;">
+                  <tr>
+                      <td style="vertical-align: top; width: 110px;">
+                          <span style="background: #f99d1c; color: #ffffff; padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 11px; text-transform: uppercase; display: inline-block;">
+                              ${index + 1}. Vstupenka
+                          </span>
+                      </td>
+                      <td style="padding-left: 10px;">
+                          <div style="font-size: 14px; margin-bottom: 4px;">
+                              <strong>Jméno:</strong> ${name}
+                          </div>
+                          <div style="font-size: 13px; color: #555555; margin-bottom: 8px;">
+                              <strong>E-mail:</strong> ${email}
+                          </div>
+                          <div style="font-size: 14px; color: #283033; background: #fdf2e4; padding: 5px 10px; border-radius: 4px; display: inline-block;">
+                              Řada: <strong style="color: #f99d1c;">${s.row}</strong> &nbsp; 
+                              Sedadlo: <strong style="color: #f99d1c;">${s.seat}</strong>
+                          </div>
+                      </td>
+                  </tr>
+              </table>
+          </td>
+        </tr>
+      `;
+    }).join(''); // Spojíme všechny řádky do jednoho dlouhého textu
+    // ------------------------------------------------
 
     try {
-      /**
-       * PRO SKUTEČNÉ ODESÍLÁNÍ:
-       * 1. Zaregistrujte se na emailjs.com
-       * 2. Nahraďte níže uvedené ID vašimi skutečnými klíči z dashboardu
-       */
-      const SERVICE_ID = 'YOUR_SERVICE_ID'; // Např. 'service_abc123'
-      const TEMPLATE_ID = 'YOUR_TEMPLATE_ID'; // Např. 'template_xyz456'
-      const PUBLIC_KEY = 'YOUR_PUBLIC_KEY'; // Např. 'user_7890...'
+      const SERVICE_ID = 'service_uz60uqb'; 
+      const TEMPLATE_ID = 'template_oy4gxc8'; 
+      const PUBLIC_KEY = 'Qc5Ul_OJlKftYAiZK'; 
 
-      // Pokud ještě nemáte klíče, simulujeme odeslání pro vývoj
-      if (SERVICE_ID === 'YOUR_SERVICE_ID') {
-        console.warn("EmailJS klíče nejsou nastaveny. Simuluji odeslání...");
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      } else {
-        const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            service_id: SERVICE_ID,
-            template_id: TEMPLATE_ID,
-            user_id: PUBLIC_KEY,
-            template_params: {
-              user_name: name,
-              user_email: email,
-              seats_info: seatsInfo,
-              reply_to: email
-            }
-          })
-        });
-
-        if (!response.ok) throw new Error('E-mail se nepodařilo odeslat.');
-      }
+      await emailjs.send(
+        SERVICE_ID,
+        TEMPLATE_ID,
+        {
+          user_name: name,
+          user_email: email,
+          tickets_html_block: ticketsHTML, // Zde posíláme vygenerované HTML
+          reply_to: email
+        },
+        PUBLIC_KEY
+      );
       
       onConfirm(name, email);
-    } catch (err) {
-      setError('Omlouváme se, ale e-mail se nepodařilo odeslat. Zkuste to prosím znovu nebo nás kontaktujte přímo.');
-      console.error(err);
+
+    } catch (err: any) {
+      console.error('EmailJS Error:', err);
+      const errorMessage = err.text || 'Omlouváme se, ale e-mail se nepodařilo odeslat. Zkontrolujte připojení.';
+      setError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -85,7 +100,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({ isOpen, onClose, se
           <div className="relative z-10">
             <div className="flex items-center gap-3 mb-1 text-amber-400/60">
               <Landmark size={18} />
-              <span className="text-[9px] uppercase tracking-[0.3em] font-black">Potvrzení objednávky</span>
+              <span className="text-[9px] uppercase tracking-[0.3em] font-black">Potvrzení rezervace</span>
             </div>
             <h2 className="text-2xl font-serif font-bold">Osobní údaje</h2>
           </div>

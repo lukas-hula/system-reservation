@@ -28,7 +28,7 @@ const SuccessOverlay: React.FC<SuccessOverlayProps> = ({ onClose, email }) => {
         </div>
 
         <p className="text-white/50 text-sm leading-relaxed mb-10">
-          Potvrzení o rezervaci jsme právě odeslali na adresu <span className="text-white font-medium">{email}</span>. Těšíme se na vaši návštěvu v Městském Divadle!
+          Potvrzení o rezervaci jsme právě odeslali na adresu <span className="text-white font-medium">{email}</span>. Těšíme se na vaši návštěvu v divadle Rokoko!
         </p>
 
         <button 

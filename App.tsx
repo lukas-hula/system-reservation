@@ -1,6 +1,5 @@
-
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
-import { Ticket, Theater, Settings, Cloud, CloudOff, Loader2 } from 'lucide-react';
+import { Ticket, Theater, Settings, Loader2 } from 'lucide-react';
 import { THEATER_CONFIG, MAX_TICKETS } from './constants';
 import { SeatInfo, SeatStatus, ReservationData } from './types';
 import Seat from './components/Seat';
@@ -11,7 +10,7 @@ import AdminLoginModal from './components/AdminLoginModal';
 
 // Firebase importy
 import { db } from './firebase';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, query, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, deleteDoc, doc, query, orderBy, getDoc } from "firebase/firestore";
 
 const App: React.FC = () => {
   const [selectedSeats, setSelectedSeats] = useState<SeatInfo[]>([]);
@@ -105,16 +104,39 @@ const App: React.FC = () => {
     }
   };
 
-  const handleAdminSuccess = (generatedToken: string) => {
-    setIsAdminLoginOpen(false);
-    setAdminSession({ isOpen: true, token: generatedToken });
+  // --- NOVÁ FUNKCE: Ověření hesla proti Firebase ---
+  const handleAdminLoginAttempt = async (passwordFromUser: string) => {
+    try {
+      // 1. Získáme dokument s nastavením
+      const adminRef = doc(db, "admin_config", "settings");
+      const adminSnap = await getDoc(adminRef);
+
+      if (adminSnap.exists()) {
+        const correctPassword = adminSnap.data().password;
+        
+        const decodedInput = atob(passwordFromUser); // Převedeme zpět na text
+        
+        if (decodedInput === correctPassword) {
+            setIsAdminLoginOpen(false);
+            setAdminSession({ isOpen: true, token: passwordFromUser });
+        } else {
+            alert("Špatné heslo.");
+        }
+      } else {
+        alert("Špatné heslo.");
+      }
+    } catch (err) {
+      console.error("Auth error:", err);
+      // Fallback pro případ chyby (např. offline)
+      alert("Nepodařilo se ověřit heslo online.");
+    }
   };
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center">
         <Loader2 className="text-amber-400 animate-spin mb-4" size={48} />
-        <p className="text-white/30 text-[10px] font-black uppercase tracking-[0.4em]">Navazuji spojení s cloudem...</p>
+        <p className="text-white/30 text-[10px] font-black uppercase tracking-[0.4em]">Navazuji spojení s CRA obsazeností...</p>
       </div>
     );
   }
@@ -129,16 +151,11 @@ const App: React.FC = () => {
             </div>
             <div>
               <h1 className="text-3xl md:text-5xl font-serif font-bold text-white tracking-tight">
-                Městské <span className="text-amber-400">Divadlo</span>
+                CRA <span className="text-amber-400">Divadlo</span>
               </h1>
               <div className="flex items-center gap-2 mt-1">
-                {isOnline ? (
-                  <Cloud size={12} className="text-emerald-500" />
-                ) : (
-                  <CloudOff size={12} className="text-rose-500" />
-                )}
                 <p className={`text-[10px] font-black uppercase tracking-[0.4em] ${isOnline ? 'text-amber-400/60' : 'text-rose-500'}`}>
-                  {isOnline ? 'Cloud Synchronized' : 'Offline Mode'}
+                  blbec k večeři | 30.03.2026 19:00 | Divadlo Rokoko | Pípa Platí (<a href="https://pipaplati.cz">www.pipaplati.cz</a>) 
                 </p>
               </div>
             </div>
@@ -162,14 +179,36 @@ const App: React.FC = () => {
           <div className="mt-6 text-xs font-serif italic text-white/50 tracking-widest uppercase">HLAVNÍ SCÉNA</div>
         </div>
 
+        {/* --- HLEDIŠTĚ: Vycentrované, scroll na mobilu, mezera před 9. řadou --- */}
         <div className="relative">
-          <div className="bg-slate-900/80 border border-white/5 rounded-[2.5rem] p-8 md:p-16 shadow-xl overflow-x-auto">
-            <div className="flex justify-center w-full">
-              <div className="inline-flex flex-col gap-3 items-start">
+          <div className="bg-slate-900/80 border border-white/5 rounded-[2.5rem] p-4 md:p-16 shadow-xl overflow-x-auto custom-scrollbar">
+            
+            {/* min-w-max: Zajistí, že se hlediště na mobilu nesmrskne */}
+            <div className="flex justify-center w-full min-w-max">
+              
+              {/* items-center: Klasické centrování řad (stromeček) */}
+              <div className="inline-flex flex-col gap-3 items-center">
+                
                 {THEATER_CONFIG.map((row) => (
-                  <div key={row.row} className="flex items-center gap-4 group">
-                    <div className="w-8 text-right font-serif text-amber-400/20 text-sm font-bold">{row.row}</div>
-                    <div className="flex items-center gap-2">
+                  <div 
+                    key={row.row} 
+                    className={`
+                      flex items-center gap-2 md:gap-4 group
+                      ${row.row === 9 ? 'mt-12 relative' : ''} 
+                    `}
+                  >
+                    {/* Pokud je to řada 9 (ulička), přidáme malý nápis "ULIČKA" pro efekt */}
+                    {row.row === 9 && (
+                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[9px] text-white/20 uppercase tracking-[0.5em] font-black pointer-events-none">
+                        
+                      </div>
+                    )}
+
+                    {/* Číslo řady vlevo */}
+                    <div className="w-6 md:w-8 text-right font-serif text-amber-400/20 text-xs md:text-sm font-bold shrink-0">{row.row}</div>
+                    
+                    {/* Sedadla */}
+                    <div className="flex items-center gap-1 md:gap-2">
                       {Array.from({ length: row.count }, (_, i) => i + 1).map((seatNum) => {
                         const id = `${row.row}-${seatNum}`;
                         const isSelected = selectedSeats.some(s => s.id === id);
@@ -185,13 +224,16 @@ const App: React.FC = () => {
                         );
                       })}
                     </div>
-                    <div className="w-8 text-left font-serif text-amber-400/20 text-sm font-bold">{row.row}</div>
+                    
+                    {/* Číslo řady vpravo */}
+                    <div className="w-6 md:w-8 text-left font-serif text-amber-400/20 text-xs md:text-sm font-bold shrink-0">{row.row}</div>
                   </div>
                 ))}
               </div>
             </div>
           </div>
         </div>
+        {/* --- KONEC HLEDIŠTĚ --- */}
       </main>
 
       {!showSuccess && selectedSeats.length > 0 && (
@@ -214,7 +256,9 @@ const App: React.FC = () => {
       )}
 
       <ReservationModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedSeats={selectedSeats} onConfirm={handleConfirmReservation} />
-      <AdminLoginModal isOpen={isAdminLoginOpen} onClose={() => setIsAdminLoginOpen(false)} onSuccess={handleAdminSuccess} />
+      
+      {/* Zde voláme naši novou funkci pro ověření hesla */}
+      <AdminLoginModal isOpen={isAdminLoginOpen} onClose={() => setIsAdminLoginOpen(false)} onSuccess={handleAdminLoginAttempt} />
 
       {adminSession.isOpen && (
         <AdminDashboard 
