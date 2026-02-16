@@ -171,7 +171,7 @@ const App: React.FC = () => {
               </h1>
               <div className="flex items-center gap-2 mt-1">
                 <p className={`text-[10px] font-black uppercase tracking-[0.4em] ${isOnline ? 'text-amber-400/60' : 'text-rose-500'}`}>
-                  blbec k večeři | Pípa Platí | 30.03.2026 19:00 | Divadlo Rokoko
+                  blbec k večeři | 30.03.2026 19:00 | Divadlo Rokoko | Pípa Platí | www.pipaplati.cz
                 </p>
               </div>
             </div>
@@ -209,7 +209,7 @@ const App: React.FC = () => {
                   >
                     {row.row === 9 && (
                       <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[9px] text-white/20 uppercase tracking-[0.5em] font-black pointer-events-none">
-                        Ulička
+                        &nbsp;
                       </div>
                     )}
 
