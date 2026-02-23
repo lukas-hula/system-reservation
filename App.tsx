@@ -171,7 +171,7 @@ const App: React.FC = () => {
               </h1>
               <div className="flex items-center gap-2 mt-1">
                 <p className={`text-[10px] font-black uppercase tracking-[0.4em] ${isOnline ? 'text-amber-400/60' : 'text-rose-500'}`}>
-                  blbec k večeři | 30.03.2026 19:00 | Divadlo Rokoko | Pípa Platí | www.pipaplati.cz
+                  blbec k večeři | 30.03.2026 19:00 | Divadlo Rokoko | Pípa Platí | <a href="https://pipaplati.cz">www.pipaplati.cz</a>
                 </p>
               </div>
             </div>

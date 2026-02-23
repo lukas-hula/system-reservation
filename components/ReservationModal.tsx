@@ -66,7 +66,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({ isOpen, onClose, se
     // ------------------------------------------------
 
     try {
-      const SERVICE_ID = 'service_uz60uqb'; 
+      const SERVICE_ID = 'service_4zeuxke'; 
       const TEMPLATE_ID = 'template_oy4gxc8'; 
       const PUBLIC_KEY = 'Qc5Ul_OJlKftYAiZK'; 
 

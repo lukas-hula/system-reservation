@@ -18,4 +18,4 @@ export const THEATER_CONFIG = [
   { row: 16, count: 15 },
 ];
 
-export const MAX_TICKETS = 2;
+export const MAX_TICKETS = 4;
