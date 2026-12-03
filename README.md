@@ -25,4 +25,9 @@ View your app in AI Studio: https://ai.studio/apps/drive/14W9qPMtXnWpz0k3GUa59sp
 
 In dev mode the app uses the local Firestore emulator (UI at http://127.0.0.1:4000), never production data. Emulator data is kept in `.emulator-data/` between runs. Set `VITE_FIRESTORE_EMULATOR=off` in `.env.local` to connect to the real project instead.
 
+## Events and venues
+
+- `venues/` holds one seating plan per theatre (`rokoko.ts`, `mana.ts`). To add a theatre, add a file there.
+- `events.ts` lists the events (title, date, venue, Firestore collection) and sets `ACTIVE_EVENT`. Change that one line to switch the app to another event; each event keeps its reservations in its own collection.
+
 Note: confirming a reservation in the UI still sends a real e-mail through EmailJS, even in dev mode.

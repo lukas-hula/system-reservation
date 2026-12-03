@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { CheckCircle2, MailCheck, ChevronRight } from 'lucide-react';
+import { ACTIVE_EVENT } from '../events';
 
 interface SuccessOverlayProps {
   onClose: () => void;
@@ -28,7 +29,7 @@ const SuccessOverlay: React.FC<SuccessOverlayProps> = ({ onClose, email }) => {
         </div>
 
         <p className="text-white/50 text-sm leading-relaxed mb-10">
-          Potvrzení o rezervaci jsme právě odeslali na adresu <span className="text-white font-medium">{email}</span>. Těšíme se na vaši návštěvu v divadle Rokoko!
+          Potvrzení o rezervaci jsme právě odeslali na adresu <span className="text-white font-medium">{email}</span>. Těšíme se na vaši návštěvu {ACTIVE_EVENT.venue.locative}!
         </p>
 
         <button 

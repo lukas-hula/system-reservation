@@ -35,6 +35,11 @@ const ReservationModal: React.FC<ReservationModalProps> = ({ isOpen, onClose, se
     // --- NOVÉ: Generování HTML bloku pro vstupenky ---
     // Pro každé vybrané sedadlo vytvoříme jeden řádek tabulky (<tr>)
     const ticketsHTML = selectedSeats.map((s, index) => {
+      // Venues with sections describe the seat in one label; plain venues use row and seat.
+      const seatHTML = s.label
+        ? `<strong style="color: #f99d1c;">${s.label}</strong>`
+        : `Řada: <strong style="color: #f99d1c;">${s.row}</strong> &nbsp;
+                              Sedadlo: <strong style="color: #f99d1c;">${s.seat}</strong>`;
       return `
         <tr>
           <td style="padding: 15px; border-bottom: 1px solid #f4f4f4;">
@@ -53,8 +58,7 @@ const ReservationModal: React.FC<ReservationModalProps> = ({ isOpen, onClose, se
                               <strong>E-mail:</strong> ${email}
                           </div>
                           <div style="font-size: 14px; color: #283033; background: #fdf2e4; padding: 5px 10px; border-radius: 4px; display: inline-block;">
-                              Řada: <strong style="color: #f99d1c;">${s.row}</strong> &nbsp; 
-                              Sedadlo: <strong style="color: #f99d1c;">${s.seat}</strong>
+                              ${seatHTML}
                           </div>
                       </td>
                   </tr>
@@ -120,8 +124,12 @@ const ReservationModal: React.FC<ReservationModalProps> = ({ isOpen, onClose, se
             <div className="flex flex-wrap gap-2">
               {selectedSeats.map((s) => (
                 <div key={s.id} className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 text-amber-400 rounded-lg text-xs font-bold border border-white/5">
-                  <span className="text-[9px] text-white/30 uppercase">Řada</span> {s.row} 
-                  <span className="text-[9px] text-white/30 uppercase ml-1">Sedadlo</span> {s.seat}
+                  {s.label ? s.label : (
+                    <>
+                      <span className="text-[9px] text-white/30 uppercase">Řada</span> {s.row}
+                      <span className="text-[9px] text-white/30 uppercase ml-1">Sedadlo</span> {s.seat}
+                    </>
+                  )}
                 </div>
               ))}
             </div>
