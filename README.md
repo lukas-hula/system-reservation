@@ -28,7 +28,7 @@ In dev mode the app uses the local Firestore and Auth emulators (UI at http://12
 ## Events and venues
 
 - `venues/` holds one seating plan per theatre (`rokoko.ts`, `mana.ts`). To add a theatre, add a file there.
-- `events.ts` lists the events (title, date, venue, Firestore collection) and sets `ACTIVE_EVENT`. Change that one line to switch the app to another event; each event keeps its reservations in its own collection.
+- `events.ts` lists the events (title, date, venue, Firestore collection) and sets `ACTIVE_EVENT`. Change that one line to switch the app to another event; each event keeps its reservations in its own collection. `firestore.rules` opens only the active event's collection to visitors (older ones are for administrators only), so update `isActiveEventCollection()` there and deploy the rules at the same time.
 
 ## Deployment
 
