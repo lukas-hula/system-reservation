@@ -11,8 +11,9 @@ import SuccessOverlay from './components/SuccessOverlay';
 import AdminLoginModal from './components/AdminLoginModal';
 
 // Firebase importy
-import { db } from './firebase';
+import { db, auth } from './firebase';
 import { collection, onSnapshot, addDoc, deleteDoc, doc, query, orderBy, getDoc } from "firebase/firestore";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 
 const { venue, reservationsCollection } = ACTIVE_EVENT;
 
@@ -24,10 +25,7 @@ const App: React.FC = () => {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAdminLoginOpen, setIsAdminLoginOpen] = useState(false);
-  const [adminSession, setAdminSession] = useState<{ isOpen: boolean; token: string | null }>({
-    isOpen: false,
-    token: null
-  });
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
 
   const [occupiedInfo, setOccupiedInfo] = useState<{ seatLabel: string; name: string; email: string; date: number } | null>(null);
 
@@ -122,7 +120,7 @@ const App: React.FC = () => {
   };
 
   const deleteReservation = async (id: string) => {
-    if (!adminSession.token) return;
+    if (!isAdminOpen) return;
     try {
       await deleteDoc(doc(db, reservationsCollection, id));
     } catch (err) {
@@ -130,28 +128,32 @@ const App: React.FC = () => {
     }
   };
 
-  const handleAdminLoginAttempt = async (passwordFromUser: string) => {
+  // Signs the administrator in with Firebase Auth. Returns an error message, or null on success.
+  // Firestore rules only let accounts listed in the "admins" collection delete reservations,
+  // so an account that is not listed is signed out again instead of seeing a dashboard it cannot use.
+  const handleAdminLogin = async (email: string, password: string): Promise<string | null> => {
     try {
-      const adminRef = doc(db, "admin_config", "settings");
-      const adminSnap = await getDoc(adminRef);
-
-      if (adminSnap.exists()) {
-        const correctPassword = adminSnap.data().password;
-        const decodedInput = atob(passwordFromUser);
-        
-        if (decodedInput === correctPassword) {
-            setIsAdminLoginOpen(false);
-            setAdminSession({ isOpen: true, token: passwordFromUser });
-        } else {
-            alert("Špatné heslo.");
-        }
-      } else {
-        alert("Špatné heslo.");
+      const { user } = await signInWithEmailAndPassword(auth, email, password);
+      const adminSnap = await getDoc(doc(db, "admins", user.uid));
+      if (!adminSnap.exists()) {
+        await signOut(auth);
+        return "Tento účet nemá oprávnění správce.";
       }
-    } catch (err) {
+      setIsAdminLoginOpen(false);
+      setIsAdminOpen(true);
+      return null;
+    } catch (err: any) {
       console.error("Auth error:", err);
-      alert("Nepodařilo se ověřit heslo online.");
+      const wrongCredentials = ["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found", "auth/invalid-email"];
+      return wrongCredentials.includes(err?.code)
+        ? "Nesprávný e-mail nebo heslo."
+        : "Přihlášení se nezdařilo. Zkuste to prosím znovu.";
     }
+  };
+
+  const handleAdminClose = () => {
+    setIsAdminOpen(false);
+    signOut(auth).catch((err) => console.error("Sign-out error:", err));
   };
 
   if (isLoading) {
@@ -189,6 +191,7 @@ const App: React.FC = () => {
           <div className="flex items-center gap-4">
             <button 
               onClick={() => setIsAdminLoginOpen(true)}
+              aria-label="Administrace"
               className="p-3 bg-slate-800 border border-white/5 rounded-2xl text-white/30 hover:text-amber-400 transition-colors cursor-pointer"
             >
               <Settings size={20} />
@@ -292,14 +295,13 @@ const App: React.FC = () => {
       )}
 
       <ReservationModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} selectedSeats={selectedSeats} onConfirm={handleConfirmReservation} />
-      <AdminLoginModal isOpen={isAdminLoginOpen} onClose={() => setIsAdminLoginOpen(false)} onSuccess={handleAdminLoginAttempt} />
+      <AdminLoginModal isOpen={isAdminLoginOpen} onClose={() => setIsAdminLoginOpen(false)} onSubmit={handleAdminLogin} />
 
-      {adminSession.isOpen && (
+      {isAdminOpen && (
         <AdminDashboard 
           reservations={reservations} 
           onDelete={deleteReservation} 
-          onClose={() => setAdminSession({ isOpen: false, token: null })}
-          authKey={adminSession.token}
+          onClose={handleAdminClose}
         />
       )}
 
