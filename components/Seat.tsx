@@ -1,14 +1,25 @@
 import React from 'react';
 import { SeatStatus } from '../types';
+import { SeatKind } from '../venues/types';
 
 interface SeatProps {
   status: SeatStatus;
-  seatNumber: number;
+  text: string;
+  title: string;
+  kind: SeatKind;
   onClick: () => void;
   disabled: boolean;
 }
 
-const Seat: React.FC<SeatProps> = ({ status, seatNumber, onClick, disabled }) => {
+// Colours of a free seat by kind; shared with the legend under the seat map.
+export const KIND_STYLES: Record<SeatKind, string> = {
+  standard: 'bg-slate-800/40 border-white/10 hover:border-amber-400/50 hover:bg-slate-700 text-white/70',
+  extra: 'bg-yellow-400/10 border-yellow-400/40 hover:border-yellow-300 hover:bg-yellow-400/25 text-yellow-200/80',
+  bar: 'bg-emerald-400/10 border-emerald-400/40 hover:border-emerald-300 hover:bg-emerald-400/25 text-emerald-200/80',
+  legroom: 'bg-rose-500/10 border-rose-400/40 hover:border-rose-300 hover:bg-rose-500/25 text-rose-200/80',
+};
+
+const Seat: React.FC<SeatProps> = ({ status, text, title, kind, onClick, disabled }) => {
   const getStyles = () => {
     switch (status) {
       case SeatStatus.SELECTED:
@@ -19,7 +30,7 @@ const Seat: React.FC<SeatProps> = ({ status, seatNumber, onClick, disabled }) =>
         return 'bg-slate-800 border-slate-700 text-white/5 opacity-30 hover:opacity-100 hover:border-white/30 hover:text-white/50 cursor-pointer';
       case SeatStatus.AVAILABLE:
       default:
-        return 'bg-slate-800/40 border-white/10 hover:border-amber-400/50 hover:bg-slate-700 text-white/70 active:scale-90 cursor-pointer';
+        return `${KIND_STYLES[kind]} active:scale-90 cursor-pointer`;
     }
   };
 
@@ -28,14 +39,15 @@ const Seat: React.FC<SeatProps> = ({ status, seatNumber, onClick, disabled }) =>
       onClick={onClick}
       disabled={disabled}
       className={`
-        w-8 h-8 sm:w-11 sm:h-11 text-[9px] sm:text-xs font-bold rounded-lg border flex items-center justify-center 
+        seatmap__seat text-[9px] sm:text-xs font-bold rounded-lg border flex items-center justify-center
         transition-all duration-200 ease-out select-none
         ${getStyles()}
-        ${disabled ? 'opacity-20 cursor-not-allowed grayscale' : ''} 
+        ${disabled ? 'opacity-20 cursor-not-allowed grayscale' : ''}
       `}
-      aria-label={`Sedadlo ${seatNumber}`}
+      aria-label={title}
+      title={title}
     >
-      {seatNumber}
+      {text}
     </button>
   );
 };

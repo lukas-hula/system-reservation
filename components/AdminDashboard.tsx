@@ -70,7 +70,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete,
                     <div className="flex flex-wrap gap-1.5 flex-1">
                       {res.seats.map(s => (
                         <div key={s.id} className="px-3 py-1 bg-[#1e293b]/50 border border-amber-400/5 rounded-lg text-amber-400 text-[9px] font-black">
-                          R{s.row} S{s.seat}
+                          {s.shortLabel ?? `R${s.row} S${s.seat}`}
                         </div>
                       ))}
                     </div>

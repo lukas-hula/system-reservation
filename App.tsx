@@ -1,8 +1,10 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Ticket, Theater, Settings, Loader2, Info, User, Mail, Calendar } from 'lucide-react';
-import { THEATER_CONFIG, MAX_TICKETS } from './constants';
-import { SeatInfo, SeatStatus, ReservationData } from './types';
-import Seat from './components/Seat';
+import { MAX_TICKETS } from './constants';
+import { ACTIVE_EVENT } from './events';
+import { SeatInfo, ReservationData, seatLong, seatShort } from './types';
+import { SeatDef } from './venues/types';
+import SeatMap, { SeatLegend } from './components/SeatMap';
 import ReservationModal from './components/ReservationModal';
 import AdminDashboard from './components/AdminDashboard';
 import SuccessOverlay from './components/SuccessOverlay';
@@ -11,6 +13,8 @@ import AdminLoginModal from './components/AdminLoginModal';
 // Firebase importy
 import { db } from './firebase';
 import { collection, onSnapshot, addDoc, deleteDoc, doc, query, orderBy, getDoc } from "firebase/firestore";
+
+const { venue, reservationsCollection } = ACTIVE_EVENT;
 
 const App: React.FC = () => {
   const [selectedSeats, setSelectedSeats] = useState<SeatInfo[]>([]);
@@ -25,7 +29,7 @@ const App: React.FC = () => {
     token: null
   });
 
-  const [occupiedInfo, setOccupiedInfo] = useState<{ row: number; seat: number; name: string; email: string; date: number } | null>(null);
+  const [occupiedInfo, setOccupiedInfo] = useState<{ seatLabel: string; name: string; email: string; date: number } | null>(null);
 
   const [showSuccess, setShowSuccess] = useState(false);
   const [lastEmail, setLastEmail] = useState('');
@@ -33,7 +37,7 @@ const App: React.FC = () => {
   // NAČÍTÁNÍ DAT Z CLOUDU
   useEffect(() => {
     try {
-      const q = query(collection(db, "reservations"), orderBy("timestamp", "desc"));
+      const q = query(collection(db, reservationsCollection), orderBy("timestamp", "desc"));
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
         const resList: ReservationData[] = [];
@@ -65,16 +69,17 @@ const App: React.FC = () => {
     return occupied;
   }, [reservations]);
 
-  const handleSeatClick = useCallback((row: number, seat: number) => {
-    const seatId = `${row}-${seat}`;
-    
+  const selectedIds = useMemo(() => new Set(selectedSeats.map(s => s.id)), [selectedSeats]);
+
+  const handleSeatClick = useCallback((seat: SeatDef) => {
+    const seatId = seat.id;
+
     // 1. KONTROLA: Je sedadlo obsazené? (Info modal)
     if (occupiedSeats.has(seatId)) {
       const reservation = reservations.find(res => res.seats.some(s => s.id === seatId));
       if (reservation) {
         setOccupiedInfo({
-          row,
-          seat,
+          seatLabel: seatLong(seat),
           name: reservation.name,
           email: reservation.email,
           date: reservation.timestamp
@@ -87,8 +92,12 @@ const App: React.FC = () => {
     setSelectedSeats(prev => {
       const isSelected = prev.some(s => s.id === seatId);
       if (isSelected) return prev.filter(s => s.id !== seatId);
-      if (prev.length < MAX_TICKETS) return [...prev, { row, seat, id: seatId }];
-      return prev;
+      if (prev.length >= MAX_TICKETS) return prev;
+      // Labels are only stored when the venue defines them; Firestore rejects undefined values.
+      const picked: SeatInfo = { row: seat.row, seat: seat.seat, id: seatId };
+      if (seat.label) picked.label = seat.label;
+      if (seat.shortLabel) picked.shortLabel = seat.shortLabel;
+      return [...prev, picked];
     });
   }, [occupiedSeats, reservations]);
 
@@ -101,7 +110,7 @@ const App: React.FC = () => {
         timestamp: Date.now()
       };
       
-      await addDoc(collection(db, "reservations"), newRes);
+      await addDoc(collection(db, reservationsCollection), newRes);
       
       setLastEmail(email);
       setIsModalOpen(false);
@@ -115,7 +124,7 @@ const App: React.FC = () => {
   const deleteReservation = async (id: string) => {
     if (!adminSession.token) return;
     try {
-      await deleteDoc(doc(db, "reservations", id));
+      await deleteDoc(doc(db, reservationsCollection, id));
     } catch (err) {
       console.error("Delete error:", err);
     }
@@ -171,7 +180,7 @@ const App: React.FC = () => {
               </h1>
               <div className="flex items-center gap-2 mt-1">
                 <p className={`text-[10px] font-black uppercase tracking-[0.4em] ${isOnline ? 'text-amber-400/60' : 'text-rose-500'}`}>
-                  blbec k večeři | 30.03.2026 19:00 | Divadlo Rokoko | Pípa Platí | <a href="https://pipaplati.cz">www.pipaplati.cz</a>
+                  {ACTIVE_EVENT.title} | {ACTIVE_EVENT.dateLabel} | {venue.name} | {ACTIVE_EVENT.organizer} | <a href={ACTIVE_EVENT.organizerUrl}>{ACTIVE_EVENT.organizerUrl.replace('https://', 'www.')}</a>
                 </p>
               </div>
             </div>
@@ -192,60 +201,23 @@ const App: React.FC = () => {
         <div className="w-full max-w-4xl mx-auto mb-20 relative pt-10 text-center">
           <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-[110%] h-40 stage-glow-simple opacity-50"></div>
           <div className="relative z-10 h-1 bg-amber-400/30 rounded-full"></div>
-          <div className="mt-6 text-xs font-serif italic text-white/50 tracking-widest uppercase">HLAVNÍ SCÉNA</div>
+          <div className="mt-6 text-xs font-serif italic text-white/50 tracking-widest uppercase">{venue.stageLabel}</div>
         </div>
 
         <div className="relative">
           <div className="bg-slate-900/80 border border-white/5 rounded-[2.5rem] p-4 md:p-16 shadow-xl overflow-x-auto custom-scrollbar">
             <div className="flex justify-center w-full min-w-max">
-              <div className="inline-flex flex-col gap-3 items-center">
-                {THEATER_CONFIG.map((row) => (
-                  <div 
-                    key={row.row} 
-                    className={`
-                      flex items-center gap-2 md:gap-4 group
-                      ${row.row === 9 ? 'mt-12 relative' : ''} 
-                    `}
-                  >
-                    {row.row === 9 && (
-                      <div className="absolute -top-8 left-1/2 -translate-x-1/2 text-[9px] text-white/20 uppercase tracking-[0.5em] font-black pointer-events-none">
-                        &nbsp;
-                      </div>
-                    )}
-
-                    <div className="w-6 md:w-8 text-right font-serif text-amber-400/20 text-xs md:text-sm font-bold shrink-0">{row.row}</div>
-                    
-                    <div className="flex items-center gap-1 md:gap-2">
-                      {Array.from({ length: row.count }, (_, i) => i + 1).map((seatNum) => {
-                        const id = `${row.row}-${seatNum}`;
-                        const isSelected = selectedSeats.some(s => s.id === id);
-                        const isOccupied = occupiedSeats.has(id);
-                        
-                        // Zde je klíčová logika pro zamykání (dimming)
-                        // Zamkneme jen pokud:
-                        // 1. Je hotovo (showSuccess)
-                        // 2. NEBO (Je limit && Není to moje vybrané && Není to obsazené cizí)
-                        //    - Obsazené cizí nezamykáme, aby na ně šlo kliknout pro Info.
-                        const shouldDisable = showSuccess || (isLimitReached && !isSelected && !isOccupied);
-
-                        return (
-                          <Seat
-                            key={id}
-                            status={isSelected ? SeatStatus.SELECTED : (isOccupied ? SeatStatus.OCCUPIED : SeatStatus.AVAILABLE)}
-                            seatNumber={seatNum}
-                            onClick={() => handleSeatClick(row.row, seatNum)}
-                            disabled={shouldDisable}
-                          />
-                        );
-                      })}
-                    </div>
-                    
-                    <div className="w-6 md:w-8 text-left font-serif text-amber-400/20 text-xs md:text-sm font-bold shrink-0">{row.row}</div>
-                  </div>
-                ))}
-              </div>
+              <SeatMap
+                venue={venue}
+                selectedIds={selectedIds}
+                occupiedIds={occupiedSeats}
+                isLimitReached={isLimitReached}
+                locked={showSuccess}
+                onSeatClick={handleSeatClick}
+              />
             </div>
           </div>
+          <SeatLegend venue={venue} />
         </div>
       </main>
 
@@ -257,7 +229,7 @@ const App: React.FC = () => {
               <div className="truncate">
                 <p className="text-white/40 text-[9px] font-black uppercase tracking-widest">Výběr ({selectedSeats.length})</p>
                 <div className="text-white font-bold text-sm">
-                  {selectedSeats.map(s => <span key={s.id} className="mr-2">Ř{s.row} S{s.seat}</span>)}
+                  {selectedSeats.map(s => <span key={s.id} className="mr-2">{seatShort(s)}</span>)}
                 </div>
               </div>
             </div>
@@ -277,7 +249,7 @@ const App: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-white font-bold text-sm">Obsazené místo</h3>
-                <p className="text-white/40 text-[10px] uppercase tracking-widest font-bold">Řada {occupiedInfo.row} • Sedadlo {occupiedInfo.seat}</p>
+                <p className="text-white/40 text-[10px] uppercase tracking-widest font-bold">{occupiedInfo.seatLabel}</p>
               </div>
             </div>
             
