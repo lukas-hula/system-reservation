@@ -16,5 +16,13 @@ View your app in AI Studio: https://ai.studio/apps/drive/14W9qPMtXnWpz0k3GUa59sp
 1. Install dependencies:
    `npm install`
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
+3. Start the Firestore emulator (requires the Firebase CLI and JDK 21+; set `JAVA21_HOME` if your JDK 21 is not at `/opt/homebrew/opt/openjdk@21`):
+   `npm run emulators`
+4. On first run, seed the emulator with the local admin login (see `scripts/seed-emulator.mjs`):
+   `npm run seed`
+5. Run the app:
    `npm run dev`
+
+In dev mode the app uses the local Firestore emulator (UI at http://127.0.0.1:4000), never production data. Emulator data is kept in `.emulator-data/` between runs. Set `VITE_FIRESTORE_EMULATOR=off` in `.env.local` to connect to the real project instead.
+
+Note: confirming a reservation in the UI still sends a real e-mail through EmailJS, even in dev mode.

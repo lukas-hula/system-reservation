@@ -1,6 +1,6 @@
 
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 
 /**
  * Konfigurace vašeho Firebase projektu: system-reservation-8557b
@@ -17,3 +17,9 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app);
+
+// Local development (`npm run dev`) talks to the Firestore emulator, never to
+// production. Set VITE_FIRESTORE_EMULATOR=off in .env.local to opt out.
+if (import.meta.env.DEV && import.meta.env.VITE_FIRESTORE_EMULATOR !== "off") {
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
