@@ -5,6 +5,7 @@ import { ACTIVE_EVENT } from './events';
 import { SeatInfo, ReservationData, seatLong, seatShort } from './types';
 import { SeatDef } from './venues/types';
 import SeatMap, { SeatLegend } from './components/SeatMap';
+import Stage from './components/Stage';
 import ReservationModal from './components/ReservationModal';
 import AdminDashboard from './components/AdminDashboard';
 import SuccessOverlay from './components/SuccessOverlay';
@@ -201,11 +202,7 @@ const App: React.FC = () => {
       </header>
 
       <main className="max-w-7xl mx-auto px-6">
-        <div className="w-full max-w-4xl mx-auto mb-20 relative pt-10 text-center">
-          <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-[110%] h-40 stage-glow-simple opacity-50"></div>
-          <div className="relative z-10 h-1 bg-amber-400/30 rounded-full"></div>
-          <div className="mt-6 text-xs font-serif italic text-white/50 tracking-widest uppercase">{venue.stageLabel}</div>
-        </div>
+        <Stage label={venue.stageLabel} banner={ACTIVE_EVENT.banner} />
 
         <div className="relative">
           <div className="bg-slate-900/80 border border-white/5 rounded-[2.5rem] p-4 md:p-16 shadow-xl overflow-x-auto custom-scrollbar">

@@ -1,6 +1,7 @@
 import { Venue } from './venues/types';
 import { ROKOKO } from './venues/rokoko';
 import { MANA } from './venues/mana';
+import tikTikBanner from './assets/tik-tik-2027-01-15.webp';
 
 export interface EventConfig {
   id: string;
@@ -12,6 +13,8 @@ export interface EventConfig {
   organizerUrl: string;
   /** Firestore collection holding this event's reservations, so events never share seats. */
   reservationsCollection: string;
+  /** Optional poster shown in place of the stage above the seat map. */
+  banner?: { src: string; alt: string; width: number; height: number };
 }
 
 export const EVENTS = {
@@ -33,6 +36,12 @@ export const EVENTS = {
     organizer: 'Pípa Platí',
     organizerUrl: 'https://pipaplati.cz',
     reservationsCollection: 'reservations_tik-tik-2027-01-15',
+    banner: {
+      src: tikTikBanner,
+      alt: 'Plakát: Divadelní spolek Pípa platí uvádí francouzskou komedii Tik Tik, 15. 1. 2027 v 19:00, Vršovické divadlo MANA',
+      width: 2000,
+      height: 1125,
+    },
   },
 } satisfies Record<string, EventConfig>;
 
