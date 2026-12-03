@@ -37,4 +37,6 @@ export const EVENTS = {
 } satisfies Record<string, EventConfig>;
 
 // Switch the whole app to another event by changing this line.
+// firestore.rules opens only the active event's collection to visitors, so update
+// isActiveEventCollection() there and deploy the rules together with this change.
 export const ACTIVE_EVENT: EventConfig = EVENTS.tikTik;

@@ -16,6 +16,13 @@ service cloud.firestore {
       return name.matches('reservations(_.+)?');
     }
 
+    // The event that is currently open for booking. Keep this in step with
+    // ACTIVE_EVENT in events.ts: only this collection is open to visitors;
+    // reservations of every other event are visible to administrators only.
+    function isActiveEventCollection(name) {
+      return name == 'reservations_tik-tik-2027-01-15';
+    }
+
     function isValidReservation(data) {
       return data.keys().hasOnly(['name', 'email', 'seats', 'timestamp'])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 100
@@ -26,9 +33,11 @@ service cloud.firestore {
 
     match /{collectionName}/{reservationId} {
       // The seat map shows every visitor which seats are taken and by whom.
-      allow read: if isReservationCollection(collectionName);
-      // Anyone may book; reservations cannot be edited afterwards.
-      allow create: if isReservationCollection(collectionName)
+      // Past events hold names and e-mails that only administrators may see.
+      allow read: if isActiveEventCollection(collectionName)
+        || (isReservationCollection(collectionName) && isAdmin());
+      // Anyone may book the active event; reservations cannot be edited afterwards.
+      allow create: if isActiveEventCollection(collectionName)
         && isValidReservation(request.resource.data);
       allow delete: if isReservationCollection(collectionName) && isAdmin();
     }
