@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // An administrator is a signed-in account listed in the "admins" collection.
+    // That collection is managed only from the Firebase console, so signing up
+    // for an account does not make anyone an administrator.
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Every event keeps its reservations in "reservations" or "reservations_<event id>".
+    function isReservationCollection(name) {
+      return name.matches('reservations(_.+)?');
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasOnly(['name', 'email', 'seats', 'timestamp'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 200 && data.email.matches('.+@.+')
+        && data.seats is list && data.seats.size() >= 1 && data.seats.size() <= 4
+        && data.timestamp is number;
+    }
+
+    match /{collectionName}/{reservationId} {
+      // The seat map shows every visitor which seats are taken and by whom.
+      allow read: if isReservationCollection(collectionName);
+      // Anyone may book; reservations cannot be edited afterwards.
+      allow create: if isReservationCollection(collectionName)
+        && isValidReservation(request.resource.data);
+      allow delete: if isReservationCollection(collectionName) && isAdmin();
+    }
+
+    // A signed-in account may check whether it is an administrator; nothing else.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

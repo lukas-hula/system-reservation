@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "emulators": "PATH=\"${JAVA21_HOME:-/opt/homebrew/opt/openjdk@21}/bin:$PATH\" firebase emulators:start --only firestore --import ./.emulator-data --export-on-exit",
+    "emulators": "PATH=\"${JAVA21_HOME:-/opt/homebrew/opt/openjdk@21}/bin:$PATH\" firebase emulators:start --only firestore,auth --import ./.emulator-data --export-on-exit",
     "seed": "node scripts/seed-emulator.mjs",
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {

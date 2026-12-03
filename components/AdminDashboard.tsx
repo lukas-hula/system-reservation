@@ -6,16 +6,9 @@ interface AdminDashboardProps {
   reservations: ReservationData[];
   onDelete: (id: string) => void;
   onClose: () => void;
-  authKey: string | null;
 }
 
-const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete, onClose, authKey }) => {
-  
-  // Bezpečnostní pojistka
-  if (!authKey) {
-    return null; 
-  }
-
+const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete, onClose }) => {
   return (
     <div className="fixed inset-0 z-[200] bg-[#020617] flex flex-col animate-in fade-in duration-300">
       {/* HLAVIČKA */}
