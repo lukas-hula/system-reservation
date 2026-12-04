@@ -13,7 +13,7 @@ import AdminLoginModal from './components/AdminLoginModal';
 
 // Firebase importy
 import { db, auth } from './firebase';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, query, orderBy, getDoc } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, doc, query, orderBy, getDoc } from "firebase/firestore";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 
 const { venue, reservationsCollection } = ACTIVE_EVENT;
@@ -117,15 +117,6 @@ const App: React.FC = () => {
       setShowSuccess(true);
     } catch (err) {
       alert("Chyba při ukládání do cloudu. Zkuste to prosím znovu.");
-    }
-  };
-
-  const deleteReservation = async (id: string) => {
-    if (!isAdminOpen) return;
-    try {
-      await deleteDoc(doc(db, reservationsCollection, id));
-    } catch (err) {
-      console.error("Delete error:", err);
     }
   };
 
@@ -295,11 +286,7 @@ const App: React.FC = () => {
       <AdminLoginModal isOpen={isAdminLoginOpen} onClose={() => setIsAdminLoginOpen(false)} onSubmit={handleAdminLogin} />
 
       {isAdminOpen && (
-        <AdminDashboard 
-          reservations={reservations} 
-          onDelete={deleteReservation} 
-          onClose={handleAdminClose}
-        />
+        <AdminDashboard onClose={handleAdminClose} />
       )}
 
       {showSuccess && <SuccessOverlay email={lastEmail} onClose={() => setShowSuccess(false)} />}
