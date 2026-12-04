@@ -1,14 +1,54 @@
-import React from 'react';
-import { X, Trash2, Users, Mail, Database } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Trash2, Users, Mail, Database, AlertCircle } from 'lucide-react';
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { db } from '../firebase';
+import { ACTIVE_EVENT, EVENTS, EventConfig } from '../events';
 import { ReservationData } from '../types';
 
 interface AdminDashboardProps {
-  reservations: ReservationData[];
-  onDelete: (id: string) => void;
   onClose: () => void;
 }
 
-const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete, onClose }) => {
+// The active event first, then the others.
+const ALL_EVENTS: EventConfig[] = [
+  ACTIVE_EVENT,
+  ...Object.values(EVENTS).filter((event) => event.id !== ACTIVE_EVENT.id),
+];
+
+const AdminDashboard: React.FC<AdminDashboardProps> = ({ onClose }) => {
+  const [selectedEvent, setSelectedEvent] = useState<EventConfig>(ACTIVE_EVENT);
+  const [reservations, setReservations] = useState<ReservationData[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  // The dashboard reads the selected event itself, because past events are
+  // visible to administrators only and the public page never loads them.
+  useEffect(() => {
+    setStatus('loading');
+    setReservations([]);
+    const q = query(collection(db, selectedEvent.reservationsCollection), orderBy('timestamp', 'desc'));
+    return onSnapshot(
+      q,
+      (snapshot) => {
+        setReservations(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as ReservationData));
+        setStatus('ready');
+      },
+      (error) => {
+        console.error('Admin reservations error:', error);
+        setStatus('error');
+      },
+    );
+  }, [selectedEvent]);
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, selectedEvent.reservationsCollection, id));
+    } catch (err) {
+      console.error('Delete error:', err);
+    }
+  };
+
+  const seatCount = reservations.reduce((sum, res) => sum + res.seats.length, 0);
+
   return (
     <div className="fixed inset-0 z-[200] bg-[#020617] flex flex-col animate-in fade-in duration-300">
       {/* HLAVIČKA */}
@@ -28,7 +68,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete,
         <div className="flex items-center gap-4">
           <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-slate-800/50 rounded-full border border-white/5">
             <Database size={12} className="text-amber-400/50" />
-            <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{reservations.length} záznamů</span>
+            <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{reservations.length} záznamů · {seatCount} míst</span>
           </div>
           <button onClick={onClose} className="p-3 text-white/30 hover:text-white transition-all"><X size={32} /></button>
         </div>
@@ -38,14 +78,49 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete,
       <div className="flex-1 overflow-hidden flex flex-col">
         <div className="flex-1 overflow-auto p-4 md:p-8">
           <div className="max-w-5xl mx-auto space-y-3">
-            {reservations.length === 0 ? (
+            {/* PŘEPÍNAČ AKCÍ */}
+            <div className="flex flex-wrap gap-2 pb-4" role="tablist" aria-label="Akce">
+              {ALL_EVENTS.map((event) => {
+                const isSelected = event.id === selectedEvent.id;
+                return (
+                  <button
+                    key={event.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setSelectedEvent(event)}
+                    className={`px-4 py-2.5 rounded-xl border text-left transition-all ${
+                      isSelected
+                        ? 'bg-amber-400 border-amber-300 text-slate-950'
+                        : 'bg-slate-800/50 border-white/5 text-white/50 hover:text-white hover:border-white/20'
+                    }`}
+                  >
+                    <div className="text-xs font-black uppercase tracking-widest">{event.title}</div>
+                    <div className={`text-[9px] font-bold uppercase tracking-widest ${isSelected ? 'text-slate-950/60' : 'text-white/30'}`}>
+                      {event.dateLabel} · {event.venue.name}{event.id === ACTIVE_EVENT.id ? ' · aktuální' : ''}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {status === 'error' ? (
+              <div className="flex items-center justify-center gap-3 py-24 bg-[#0f172a] rounded-[2.5rem] border border-dashed border-rose-500/20 text-rose-400/80 text-sm">
+                <AlertCircle size={18} />
+                Rezervace této akce se nepodařilo načíst.
+              </div>
+            ) : status === 'loading' ? (
+              <div className="text-center py-24 bg-[#0f172a] rounded-[2.5rem] border border-dashed border-white/5 text-white/20">
+                Načítám rezervace…
+              </div>
+            ) : reservations.length === 0 ? (
               <div className="text-center py-24 bg-[#0f172a] rounded-[2.5rem] border border-dashed border-white/5 text-white/20">
                 Seznam rezervací je prázdný.
               </div>
             ) : (
               <div className="grid gap-3 pb-20">
                 <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-white/20 mb-2 px-2">Poslední transakce</h3>
-                {reservations.sort((a, b) => b.timestamp - a.timestamp).map((res) => (
+                {reservations.map((res) => (
                   <div key={res.id} className="bg-[#0f172a]/80 border border-white/5 p-5 rounded-[1.5rem] flex flex-col md:flex-row md:items-center gap-6 group hover:border-white/10 transition-all hover:bg-slate-900/50">
                     
                     {/* Jméno a Email */}
@@ -79,7 +154,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ reservations, onDelete,
                         </div>
                       </div>
                       <button 
-                        onClick={() => onDelete(res.id)} 
+                        onClick={() => handleDelete(res.id)} 
                         className="p-3 text-rose-400/40 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-all active:scale-90"
                         title="Smazat rezervaci"
                       >
